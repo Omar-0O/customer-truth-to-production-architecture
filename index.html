@@ -1,0 +1,2092 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="narrative">
+  <meta name="design-style" content="briefing">
+  <title>From Customer Truth to Production Architecture</title>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      color-scheme: light;
+
+      /* 1. Briefing style tokens */
+      --background: #faf9f5;
+      --surface-container-low: #ffffff;
+      --surface-container: #f1efe8;
+      --surface-container-high: #e6e2d6;
+
+      --on-surface: #17181a;
+      --on-surface-variant: #56585c;
+
+      --outline: #17181a;
+      --outline-variant: #dedad0;
+      --border-subtle: #c8c4b8;
+
+      --primary: #17181a;
+      --on-primary: #faf9f5;
+      --primary-container: #f2b705;
+      --on-primary-container: #17181a;
+      --secondary: #1f4e5f;
+      --secondary-soft: #e4edf0;
+      --tertiary: #785008;
+      --tag-warm-bg: #f5e6c4;
+      --error: #b42318;
+      --error-soft: #fbeae8;
+      --on-error: #ffffff;
+
+      /* Data series */
+      --data-1: #1f4e5f;
+      --data-2: #d99000;
+      --data-3: #2b6e52;
+      --data-4: #b84a39;
+      --data-context: #c4bfb2;
+
+      /* Fonts */
+      --font-headline: 'Source Serif 4', serif;
+      --font-body: 'Plus Jakarta Sans', sans-serif;
+      --font-label: 'Geist Mono', monospace;
+
+      /* Shape */
+      --rounded: 0.25rem;
+      --rounded-lg: 0.375rem;
+      --rounded-full: 0.25rem;
+
+      /* Style effects */
+      --section-rule: 1.5px solid var(--outline);
+      --card-border: 1px solid var(--outline-variant);
+      --badge-radius: 2px;
+      --heading-tracking: -0.02em;
+      --label-tracking: 0.08em;
+
+      /* 3. Shared tokens */
+      --positive: #2b6e52;
+      --positive-soft: #e6f2ec;
+      --warning: #8a5600;
+      --warning-soft: #fbf1dc;
+      --focus: #1f4e5f;
+
+      /* Narrative type scale */
+      --display-size: clamp(2.35rem, 1.45rem + 3.6vw, 4rem);
+      --headline-size: clamp(1.75rem, 1.25rem + 1.8vw, 2.5rem);
+      --subhead-size: clamp(1.1875rem, 1.05rem + 0.5vw, 1.4375rem);
+      --body-size: clamp(1rem, 0.96rem + 0.2vw, 1.0625rem);
+      --label-size: clamp(0.75rem, 0.72rem + 0.12vw, 0.8125rem);
+
+      /* Spacing scale (4pt base) */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+      --space-3xl: 5.5rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    /* Base reset */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background-color: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.62;
+      -webkit-font-smoothing: antialiased;
+    }
+    header { position: static !important; }
+
+    .page-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-2xl);
+      padding: var(--space-xl) var(--space-lg) var(--space-3xl);
+      max-width: 1120px;
+      margin: 0 auto;
+      overflow: hidden;
+    }
+    .page-grid * { min-width: 0; }
+
+    /* Focus rings */
+    :focus-visible {
+      outline: 2.5px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    /* Dossier bar & pills */
+    .dossier-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      border-bottom: var(--section-rule);
+      padding-bottom: var(--space-sm);
+      margin-bottom: var(--space-lg);
+    }
+    .dossier-bar-left {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+    .dossier-pill {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      font-family: var(--font-body);
+      font-weight: 700;
+      font-size: 0.6875rem;
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--badge-radius);
+      display: inline-block;
+    }
+    .dossier-meta {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .index-num {
+      font-family: var(--font-label);
+      font-weight: 600;
+      font-size: var(--label-size);
+      color: var(--secondary);
+      background: var(--surface-container);
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--badge-radius);
+    }
+
+    /* Typography */
+    .hero-title {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: var(--display-size);
+      letter-spacing: var(--heading-tracking);
+      line-height: 1.07;
+      margin: 0 0 var(--space-md) 0;
+      color: var(--on-surface);
+      max-width: 18ch;
+    }
+    .standfirst {
+      font-family: var(--font-body);
+      font-weight: 600;
+      font-size: var(--subhead-size);
+      line-height: 1.4;
+      color: var(--secondary);
+      margin: 0 0 var(--space-lg) 0;
+      max-width: 62ch;
+    }
+    .section-title {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: var(--headline-size);
+      letter-spacing: var(--heading-tracking);
+      line-height: 1.12;
+      margin: 0 0 var(--space-sm) 0;
+      color: var(--on-surface);
+      max-width: 28ch;
+    }
+    .section-deck {
+      font-family: var(--font-body);
+      font-weight: 600;
+      font-size: 1.0625rem;
+      line-height: 1.45;
+      color: var(--secondary);
+      margin: 0 0 var(--space-lg) 0;
+      max-width: 65ch;
+    }
+    .prose {
+      max-width: 65ch;
+      color: var(--on-surface);
+      margin: 0;
+    }
+    .prose + .prose {
+      margin-top: var(--space-md);
+    }
+    .sub-heading {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: var(--subhead-size);
+      line-height: 1.25;
+      color: var(--on-surface);
+      margin: 0 0 var(--space-sm) 0;
+    }
+    .mono-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+      font-weight: 500;
+    }
+
+    /* Hero Layout */
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+      gap: var(--space-xl);
+      align-items: start;
+    }
+    .toc-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+      gap: var(--space-sm);
+      margin-top: var(--space-xl);
+      padding-top: var(--space-md);
+      border-top: 1px solid var(--outline-variant);
+    }
+    .toc-link {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      padding: var(--space-sm) var(--space-md);
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      text-decoration: none;
+      color: var(--on-surface);
+      min-height: 44px;
+      transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+    .toc-link:hover {
+      background: var(--surface-container);
+      border-color: var(--secondary);
+    }
+    .toc-link-title {
+      font-weight: 600;
+      font-size: 0.875rem;
+      line-height: 1.3;
+    }
+
+    /* Figure cards & aside boxes */
+    .figure-card {
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+    }
+    .figure-card .value {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-variant-numeric: lining-nums tabular-nums;
+      font-size: 2rem;
+      line-height: 1.1;
+      color: var(--on-surface);
+    }
+    .aside-box {
+      background: var(--surface-container);
+      border-top: var(--section-rule);
+      padding: var(--space-lg);
+      border-radius: 0 0 var(--rounded) var(--rounded);
+    }
+    .stat-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+      gap: var(--space-md);
+    }
+    .stat-tile {
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+    .stat-tile-val {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: 1.75rem;
+      line-height: 1.1;
+      font-variant-numeric: lining-nums tabular-nums;
+      color: var(--on-surface);
+    }
+    .stat-tile-note {
+      font-size: 0.875rem;
+      color: var(--on-surface-variant);
+      line-height: 1.4;
+    }
+
+    /* Split editorial + interactive layouts */
+    .editorial-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+      gap: var(--space-xl);
+      align-items: start;
+    }
+    .editorial-split--reverse {
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    }
+    .chapter-section {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-lg);
+    }
+
+    /* Buttons, Pills, Chips */
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      align-items: center;
+    }
+    .btn {
+      font-family: var(--font-body);
+      font-weight: 600;
+      font-size: 0.875rem;
+      border-radius: var(--rounded);
+      padding: var(--space-sm) var(--space-md);
+      min-height: 44px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-sm);
+      border: 1px solid transparent;
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: var(--on-primary);
+    }
+    .btn-primary:hover {
+      background: var(--secondary);
+    }
+    .btn-secondary {
+      background: var(--surface-container-low);
+      color: var(--on-surface);
+      border-color: var(--border-subtle);
+    }
+    .btn-secondary:hover {
+      background: var(--surface-container);
+      border-color: var(--on-surface);
+    }
+    .btn-secondary.is-active,
+    .btn-tab.is-active {
+      background: var(--secondary);
+      color: var(--on-primary);
+      border-color: var(--secondary);
+    }
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      font-family: var(--font-label);
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--rounded);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .tag-warm { background: var(--tag-warm-bg); color: var(--tertiary); }
+    .tag-slate { background: var(--secondary-soft); color: var(--secondary); }
+    .tag-positive { background: var(--positive-soft); color: var(--positive); }
+    .tag-error { background: var(--error-soft); color: var(--error); }
+
+    /* Interactive Inputs */
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+    .control-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      color: var(--on-surface);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+    .input-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-md);
+      align-items: end;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--secondary);
+      min-height: 44px;
+      cursor: pointer;
+    }
+    input[type="number"], select {
+      font-family: var(--font-label);
+      font-size: 0.9375rem;
+      padding: var(--space-sm) var(--space-md);
+      min-height: 44px;
+      background: var(--surface-container-low);
+      color: var(--on-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--rounded);
+    }
+    select {
+      padding-right: var(--space-xl);
+    }
+
+    /* Mom Test Interrogator */
+    .interrogator-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+    .scenario-list {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+    .scenario-btn {
+      text-align: left;
+      padding: var(--space-sm) var(--space-md);
+      min-height: 44px;
+      background: var(--surface-container);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+    .scenario-btn:hover {
+      background: var(--surface-container-high);
+    }
+    .scenario-btn.is-active {
+      background: var(--secondary);
+      color: var(--on-primary);
+      border-color: var(--secondary);
+    }
+    .scenario-btn.is-active .mono-label {
+      color: var(--primary-container);
+    }
+    .dialogue-box {
+      padding: var(--space-md);
+      border-radius: var(--rounded);
+      border: 1px solid var(--outline-variant);
+      background: var(--background);
+    }
+    .dialogue-box--bad {
+      border-left: 4px solid var(--error);
+    }
+    .dialogue-box--good {
+      border-left: 4px solid var(--positive);
+    }
+    .signal-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+      gap: var(--space-sm);
+    }
+    .signal-chip {
+      background: var(--surface-container);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded);
+      padding: var(--space-sm);
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+      font-size: 0.8125rem;
+    }
+    .signal-glyph {
+      font-family: var(--font-label);
+      font-weight: 700;
+      font-size: 0.875rem;
+      width: 28px;
+      height: 28px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--surface-container-low);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--badge-radius);
+      color: var(--secondary);
+      flex-shrink: 0;
+    }
+
+    /* Founder Cards Grid */
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+      gap: var(--space-md);
+    }
+    .founder-card {
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+    .founder-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: var(--space-sm);
+      border-bottom: 1px solid var(--outline-variant);
+      padding-bottom: var(--space-sm);
+    }
+    .founder-name {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: 1.125rem;
+      color: var(--on-surface);
+    }
+    .pivot-flow {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-xs);
+      font-size: 0.875rem;
+      line-height: 1.45;
+    }
+    .pivot-step {
+      padding: var(--space-xs) var(--space-sm);
+      background: var(--surface-container);
+      border-radius: var(--rounded);
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      background: var(--surface-container-low);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.875rem;
+    }
+    thead th {
+      font-family: var(--font-label);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface);
+      padding: var(--space-sm) var(--space-md);
+      border-bottom: var(--section-rule);
+      background: var(--surface-container);
+      white-space: nowrap;
+    }
+    tbody td {
+      padding: var(--space-sm) var(--space-md);
+      border-bottom: 1px solid var(--outline-variant);
+      vertical-align: top;
+      line-height: 1.45;
+    }
+    tbody tr:last-child td {
+      border-bottom: 0;
+    }
+    tbody tr:hover {
+      background: var(--background);
+    }
+    .td-mono {
+      font-family: var(--font-label);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* Chart containers */
+    .chart-box {
+      position: relative;
+      min-height: 280px;
+      width: 100%;
+    }
+
+    /* SVG Schematics */
+    .schematic-box {
+      background: var(--background);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      overflow-x: auto;
+    }
+    .schematic-svg {
+      width: 100%;
+      height: auto;
+      min-width: 520px;
+      display: block;
+    }
+
+    /* Webhook Pipeline Steps */
+    .pipeline-steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(175px, 100%), 1fr));
+      gap: var(--space-sm);
+    }
+    .pipe-node {
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded);
+      padding: var(--space-sm) var(--space-md);
+      background: var(--surface-container-low);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out);
+    }
+    .pipe-node.is-pass {
+      background: var(--positive-soft);
+      border-color: var(--positive);
+    }
+    .pipe-node.is-halt {
+      background: var(--error-soft);
+      border-color: var(--error);
+    }
+    .pipe-node.is-skip {
+      background: var(--warning-soft);
+      border-color: var(--warning);
+    }
+
+    /* Progressive Disclosure Details */
+    details.inline-drawer {
+      background: var(--surface-container);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md);
+    }
+    details.inline-drawer summary {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.9375rem;
+      color: var(--secondary);
+      list-style-position: inside;
+      min-height: 28px;
+    }
+    details.inline-drawer[open] summary {
+      margin-bottom: var(--space-md);
+      padding-bottom: var(--space-sm);
+      border-bottom: 1px solid var(--outline-variant);
+    }
+
+    /* Scroll reveal */
+    .reveal-block {
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity var(--dur-long) var(--ease-out), transform var(--dur-long) var(--ease-out);
+    }
+    .reveal-block.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Container Queries & Mobile Breakpoints */
+    .card-wrapper { container-type: inline-size; }
+    @container (max-width: 560px) {
+      .interrogator-layout {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    @media (max-width: 820px) {
+      .hero-grid,
+      .editorial-split,
+      .editorial-split--reverse {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    @media (max-width: 640px) {
+      .page-grid {
+        padding: var(--space-md) var(--space-md) var(--space-2xl);
+        gap: var(--space-xl);
+      }
+      .figure-card,
+      .aside-box {
+        padding: var(--space-md);
+      }
+      .interrogator-layout {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page-grid">
+
+    <!-- OPENING HEADER / BRIEFING DOSSIER -->
+    <header class="chapter-section">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">Field Dossier</span>
+          <span class="dossier-meta">Product Discovery · Systems Architecture · Production Security</span>
+        </div>
+        <span class="dossier-meta">5 Chapters · Interactive Evidence</span>
+      </div>
+
+      <div class="hero-grid">
+        <div>
+          <h1 class="hero-title">From Customer Truth to Production Architecture</h1>
+          <p class="standfirst">Why software fails when builders trust polite opinions over behavior, scale prematurely without stage discipline, or treat security and agentic cost as afterthoughts.</p>
+          <p class="prose">Every durable software system bridges two worlds that rarely talk cleanly to each other: the messy human reality of finding something people genuinely need, and the unforgiving engineering reality of scaling, securing, and paying for it in production. Synthesizing field evidence from 32 early-stage founder interviews, an empirical study of 663 web startups, customer discovery protocols, distributed systems blueprints, and 2025–2026 security standards reveals one unifying rule: <strong>replace optimism with verifiable feedback loops at every stage.</strong></p>
+        </div>
+
+        <aside class="aside-box" aria-label="Dossier Key Benchmarks">
+          <div class="mono-label" style="margin-bottom: var(--space-sm);">Empirical Anchor Figures</div>
+          <div class="stat-row">
+            <div class="stat-tile">
+              <span class="stat-tile-val">663</span>
+              <span class="stat-tile-note">Web startups analyzed in the Startup Genome dataset (334 stage-consistent).</span>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-tile-val">30%</span>
+              <span class="stat-tile-note">Per-step user dropoff benchmark cited by PayPal cofounder Max Levchin.</span>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-tile-val">83%+</span>
+              <span class="stat-tile-note">Monolith methods requiring REST mapping during microservice extraction.</span>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-tile-val">7 Days</span>
+              <span class="stat-tile-note">Maximum green-build SLO before an OWASP Top 10:2025 failure escalates to on-call.</span>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <nav class="toc-strip" aria-label="Chapter Index">
+        <a href="#ch-1" class="toc-link">
+          <span class="mono-label">01 · Discovery</span>
+          <span class="toc-link-title">Behavior Beats Compliments</span>
+        </a>
+        <a href="#ch-2" class="toc-link">
+          <span class="mono-label">02 · Execution</span>
+          <span class="toc-link-title">Stages, Friction &amp; Pivots</span>
+        </a>
+        <a href="#ch-3" class="toc-link">
+          <span class="mono-label">03 · Architecture</span>
+          <span class="toc-link-title">C4, Sharding &amp; Streams</span>
+        </a>
+        <a href="#ch-4" class="toc-link">
+          <span class="mono-label">04 · Hardening</span>
+          <span class="toc-link-title">OWASP 2025, Auth &amp; Webhooks</span>
+        </a>
+        <a href="#ch-5" class="toc-link">
+          <span class="mono-label">05 · Agentic AI</span>
+          <span class="toc-link-title">Loops, Latency &amp; Budgets</span>
+        </a>
+      </nav>
+    </header>
+
+    <!-- CHAPTER 01: DISCOVERY -->
+    <section id="ch-1" class="chapter-section reveal-block">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="index-num">01</span>
+          <span class="dossier-pill">Discovery</span>
+          <span class="dossier-meta">The Mom Test · Jobs to Be Done · Founder Pivots</span>
+        </div>
+        <span class="dossier-meta">Finding What Matters</span>
+      </div>
+
+      <h2 class="section-title">Polite Compliments Hide Zero Demand—Interrogate Past Behavior Instead</h2>
+      <p class="section-deck">Customers know their daily frustrations, not how to engineer solutions. Asking whether they like your idea invites well-meaning lies.</p>
+
+      <div class="editorial-split">
+        <div>
+          <p class="prose">In <em>The Mom Test</em>, Rob Fitzpatrick documents why even well-intentioned customer interviews yield worthless signal: people want to encourage you, and venture capitalists are wrong far more often than right. When finance workers spent hours emailing spreadsheets and asked founders for "better messaging tools," asking <strong>"Why do you bother?"</strong> uncovered the real job: guaranteeing everyone worked off the latest file version—pointing toward Dropbox, not chat.</p>
+          <p class="prose">The <em>Jobs to Be Done (JTBD)</em> framework formalizes that gap across three dimensions: <strong>functional jobs</strong> (what someone wants to accomplish), <strong>emotional jobs</strong> (how they want to feel), and <strong>social jobs</strong> (how they want to be perceived). Before zooming into feature details, founders must also separate <strong>market risk</strong> (will they pay, have they already searched for workarounds?) from <strong>product risk</strong> (can you actually build it?). As Sabeer Bhatia learned scaling Hotmail, the winning change rarely forces dramatic new habits—it fits cleanly into what users already do.</p>
+
+          <div class="aside-box" style="margin-top: var(--space-lg);">
+            <div class="mono-label" style="margin-bottom: var(--space-sm);">Note-Taking Signal Shorthand (The Mom Test)</div>
+            <div class="signal-grid">
+              <div class="signal-chip"><span class="signal-glyph">!</span><span><strong>Pain</strong> — Active friction or broken step</span></div>
+              <div class="signal-chip"><span class="signal-glyph">[G]</span><span><strong>Goal</strong> — Job-to-be-done outcome</span></div>
+              <div class="signal-chip"><span class="signal-glyph">[ ]</span><span><strong>Obstacle</strong> — Blocker in workflow</span></div>
+              <div class="signal-chip"><span class="signal-glyph">-&gt;</span><span><strong>Workaround</strong> — Current hack in use</span></div>
+              <div class="signal-chip"><span class="signal-glyph">^</span><span><strong>Context</strong> — Background constraints</span></div>
+              <div class="signal-chip"><span class="signal-glyph">++</span><span><strong>Criteria</strong> — Buying or feature gate</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="figure-card card-wrapper">
+          <div class="dossier-bar" style="margin-bottom: var(--space-md);">
+            <span class="mono-label">Interactive Diagnostic · Customer Interview Interrogator</span>
+            <span class="tag tag-warm" id="mom-risk-tag">Market Risk</span>
+          </div>
+
+          <div class="interrogator-layout">
+            <div class="scenario-list" id="mom-scenario-list" role="tablist" aria-label="Interview Scenarios">
+              <!-- Populated by JS -->
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: var(--space-md);">
+              <div class="btn-row" role="group" aria-label="Question Mode">
+                <button type="button" class="btn btn-secondary is-active" id="btn-mom-bad" onclick="setMomMode('bad')">Flawed Question</button>
+                <button type="button" class="btn btn-secondary" id="btn-mom-good" onclick="setMomMode('good')">Mom Test Rewrite</button>
+              </div>
+
+              <div id="mom-dialogue-panel" class="dialogue-box dialogue-box--bad">
+                <!-- Populated by JS -->
+              </div>
+
+              <div id="mom-jtbd-panel" style="background: var(--surface-container); padding: var(--space-md); border-radius: var(--rounded); font-size: 0.875rem;">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHAPTER 02: EXECUTION & STAGE DISCIPLINE -->
+    <section id="ch-2" class="chapter-section reveal-block">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="index-num">02</span>
+          <span class="dossier-pill">Execution &amp; Growth</span>
+          <span class="dossier-meta">Startup Genome · Founders at Work · Friction Math</span>
+        </div>
+        <span class="dossier-meta">Stages &amp; Pivots</span>
+      </div>
+
+      <h2 class="section-title">Small, Shipped Increments Beat Premature Scaling and Multi-Step Friction</h2>
+      <p class="section-deck">Empirical data across 663 startups and firsthand accounts from PayPal, Apple, 37signals, and ArsDigita show how momentum dies—either from unvalidated complexity or compounding user dropoff.</p>
+
+      <div class="editorial-split editorial-split--reverse">
+        <div class="figure-card">
+          <div class="dossier-bar" style="margin-bottom: var(--space-md);">
+            <span class="mono-label">Interactive Model · Levchin’s Compounding Dropoff Law</span>
+            <span class="tag tag-slate" id="dropoff-survivors-tag">240 / 1,000 Finish</span>
+          </div>
+
+          <p style="font-size: 0.875rem; color: var(--on-surface-variant); margin: 0 0 var(--space-md) 0;">
+            Max Levchin warned that traditional financial verification failed online because losing 30% of users at each step destroys the funnel within four steps. Test onboarding length against per-step attrition:
+          </p>
+
+          <div class="btn-row" style="margin-bottom: var(--space-md);">
+            <button type="button" class="btn btn-secondary is-active" id="preset-paypal" onclick="applyFrictionPreset(4, 30, 'preset-paypal')">PayPal 4-Step Warning (30%)</button>
+            <button type="button" class="btn btn-secondary" id="preset-hotmail" onclick="applyFrictionPreset(2, 12, 'preset-hotmail')">Hotmail Lean Signup (12%)</button>
+            <button type="button" class="btn btn-secondary" id="preset-bank" onclick="applyFrictionPreset(8, 30, 'preset-bank')">Legacy Bank KYC (8 Steps)</button>
+          </div>
+
+          <div class="input-row" style="margin-bottom: var(--space-md);">
+            <div class="control-group" style="flex: 1; min-width: 170px;">
+              <label class="control-label" for="slider-steps">
+                <span>Onboarding Steps</span>
+                <span id="val-steps">4 steps</span>
+              </label>
+              <input type="range" id="slider-steps" min="1" max="10" step="1" value="4" oninput="syncStepsSlider(this.value)">
+            </div>
+            <div class="control-group" style="flex: 1; min-width: 170px;">
+              <label class="control-label" for="slider-dropoff">
+                <span>Dropoff Per Step (%)</span>
+                <span id="val-dropoff">30%</span>
+              </label>
+              <input type="range" id="slider-dropoff" min="5" max="50" step="1" value="30" oninput="syncDropoffSlider(this.value)">
+            </div>
+          </div>
+
+          <div class="chart-box" style="min-height: 260px;">
+            <canvas id="frictionChart" aria-label="Onboarding user survival curve chart"></canvas>
+          </div>
+          <p id="friction-takeaway" style="font-size: 0.875rem; margin: var(--space-sm) 0 0 0; color: var(--on-surface); font-weight: 500;"></p>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: var(--space-md);">
+          <p class="prose">The <em>Startup Genome Report</em> examined <strong>663 web startups</strong> (334 consistent with Marmer Stages, 104 disclosing $50k+ funding, and 108 with undisclosed funding) and found that startups skipping stages out of order make measurably less progress. Contradictory founder advice often stems from ignoring <strong>startup personality types</strong> or confusing <strong>network effects</strong> (worth near zero to one user, scaling exponentially across thousands) with simple virality.</p>
+          <p class="prose">First-person founder records reinforce the same restraint. David Heinemeier Hansson extracted Basecamp from client work and launched Ruby on Rails at just <strong>1,000 lines</strong> targeting the 80% common case. Mark Fletcher ran Bloglines on a "release early, release often" cadence—turning 50 to 100 daily user emails into product loyalty. Conversely, Philip Greenspun recounts how ArsDigita’s ambitious second-system J2EE rewrite ran over time and budget, producing software nobody adopted.</p>
+
+          <div class="aside-box">
+            <div class="mono-label" style="margin-bottom: var(--space-xs);">Product vs. Distribution: Joel Spolsky’s Lesson</div>
+            <p style="font-size: 0.9375rem; margin: 0;">Raising FogBugz’s price from a shareware-feeling $199 (5-user) to $999 (10-user) actually <em>increased</em> unit sales by signaling seriousness. Meanwhile, seven clones copied FogBugz’s features—and missed the real moat: <em>Joel on Software</em> as a trusted reader channel.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Founder Pivot Archive -->
+      <div style="margin-top: var(--space-md);">
+        <div class="dossier-bar" style="margin-bottom: var(--space-md);">
+          <span class="mono-label">Archive · Selected Founder Pivots &amp; Constraints (Founders at Work)</span>
+          <div class="btn-row" role="group" aria-label="Filter Founder Stories">
+            <button type="button" class="btn btn-secondary is-active" onclick="filterFounders('all', this)">All (8)</button>
+            <button type="button" class="btn btn-secondary" onclick="filterFounders('pivot', this)">Idea Pivots</button>
+            <button type="button" class="btn btn-secondary" onclick="filterFounders('engineering', this)">Engineering Craft</button>
+            <button type="button" class="btn btn-secondary" onclick="filterFounders('survival', this)">Survival &amp; Distribution</button>
+          </div>
+        </div>
+        <div class="card-grid" id="founder-cards-grid">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- CHAPTER 03: ARCHITECTURE & SCALING -->
+    <section id="ch-3" class="chapter-section reveal-block">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="index-num">03</span>
+          <span class="dossier-pill">Systems Architecture</span>
+          <span class="dossier-meta">C4 Model · Sharding · Streaming · Monolith Extraction</span>
+        </div>
+        <span class="dossier-meta">Scaling the Machine</span>
+      </div>
+
+      <h2 class="section-title">Legible Diagrams First; Every Distributed Split Carries a Tax</h2>
+      <p class="section-deck">Once traffic arrives, architecture determines whether teams can evolve safely. The C4 model fixes shared communication before code splits into shards, queues, and microservices.</p>
+
+      <div class="stat-row">
+        <div class="stat-tile">
+          <span class="mono-label">C4 Shared Language</span>
+          <span class="stat-tile-val">4 Levels</span>
+          <span class="stat-tile-note">Engineer-friendly diagrams aligning architects, tech leads, developers, infrastructure, and QA.</span>
+        </div>
+        <div class="stat-tile">
+          <span class="mono-label">CDN Latency Drop</span>
+          <span class="stat-tile-val">180ms+ → 8ms</span>
+          <span class="stat-tile-note">Serving Hyderabad users from a Mumbai PoP cache hit instead of us-east-1 origin.</span>
+        </div>
+        <div class="stat-tile">
+          <span class="mono-label">Microservice Migration</span>
+          <span class="stat-tile-val">&ge;83% Methods</span>
+          <span class="stat-tile-note">Modified during synchronous REST API refactoring, mitigated by full-attribute DTO caching.</span>
+        </div>
+      </div>
+
+      <div class="figure-card">
+        <div class="dossier-bar" style="margin-bottom: var(--space-md);">
+          <span class="mono-label">Interactive Architecture Workbench</span>
+          <div class="btn-row" role="group" aria-label="Architecture Layer View">
+            <button type="button" class="btn btn-secondary is-active" id="tab-arch-messaging" onclick="setArchTab('messaging')">Queues vs. Streaming &amp; CDN</button>
+            <button type="button" class="btn btn-secondary" id="tab-arch-sharding" onclick="setArchTab('sharding')">Sharding &amp; Distributed SQL</button>
+            <button type="button" class="btn btn-secondary" id="tab-arch-migration" onclick="setArchTab('migration')">Monolith → Microservices</button>
+          </div>
+        </div>
+
+        <!-- TAB 1: MESSAGING & CDN -->
+        <div id="arch-panel-messaging" style="display: flex; flex-direction: column; gap: var(--space-md);">
+          <div class="btn-row" role="group" aria-label="Flow Schematic Mode">
+            <button type="button" class="btn btn-secondary is-active" id="btn-flow-queue" onclick="setFlowMode('queue')">Traditional Queue (SQS / RabbitMQ)</button>
+            <button type="button" class="btn btn-secondary" id="btn-flow-stream" onclick="setFlowMode('stream')">Event Stream (Kafka / Kinesis)</button>
+            <button type="button" class="btn btn-secondary" id="btn-flow-cdn" onclick="setFlowMode('cdn')">CDN Edge Hit vs. Origin Miss</button>
+          </div>
+
+          <div class="schematic-box" id="arch-schematic-wrap">
+            <!-- Populated dynamically with clean SVG schematic -->
+          </div>
+          <p id="arch-flow-caption" style="font-size: 0.9375rem; margin: 0; color: var(--on-surface);"></p>
+        </div>
+
+        <!-- TAB 2: SHARDING & DISTRIBUTED SQL -->
+        <div id="arch-panel-sharding" style="display: none; flex-direction: column; gap: var(--space-md);">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Strategy</th>
+                  <th>Primary Strength</th>
+                  <th>Core Failure / Tradeoff</th>
+                  <th>Best Fit Workload</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Range-Based</strong></td>
+                  <td>Efficient for range queries across ordered keys.</td>
+                  <td>Hotspot risk when traffic concentrates on recent or popular ranges.</td>
+                  <td>Time-ordered scans with balanced key traffic.</td>
+                </tr>
+                <tr>
+                  <td><strong>Hash-Based</strong></td>
+                  <td>Even distribution across shards, avoiding write hotspots.</td>
+                  <td>Range queries become expensive scatter/gather operations.</td>
+                  <td>High-throughput point lookups by primary ID.</td>
+                </tr>
+                <tr>
+                  <td><strong>Consistent Hashing</strong></td>
+                  <td>Minimal data movement when nodes join or leave.</td>
+                  <td>Requires virtual nodes to maintain even distribution.</td>
+                  <td>Elastic caches and dynamically scaled clusters.</td>
+                </tr>
+                <tr>
+                  <td><strong>Directory-Based</strong></td>
+                  <td>Full flexibility in custom shard placement.</td>
+                  <td>Lookup service becomes a bottleneck and single point of failure.</td>
+                  <td>Tenant-pinned enterprise isolation.</td>
+                </tr>
+                <tr>
+                  <td><strong>Distributed SQL (TiDB)</strong></td>
+                  <td>Combines relational SQL semantics with horizontal multi-node scaling.</td>
+                  <td>Cross-node coordination overhead vs. single-node RDBMS.</td>
+                  <td>Growing mixed transactional &amp; analytical workloads.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- TAB 3: MONOLITH MIGRATION -->
+        <div id="arch-panel-migration" style="display: none; flex-direction: column; gap: var(--space-md);">
+          <div class="card-grid">
+            <div class="founder-card">
+              <div class="founder-card-head">
+                <span class="founder-name">1. Domain ID Indexing</span>
+                <span class="tag tag-slate">Lookup Speed</span>
+              </div>
+              <p style="font-size: 0.875rem; margin: 0;">Attach database access indexes to unique identifiers of domain entities exported across module boundaries, accelerating frequent DTO fetches by ID.</p>
+            </div>
+            <div class="founder-card">
+              <div class="founder-card-head">
+                <span class="founder-name">2. Full-Attribute DTO Caching</span>
+                <span class="tag tag-warm">Memory vs. Calls</span>
+              </div>
+              <p style="font-size: 0.875rem; margin: 0;">Load DTOs with all attributes by default—or bundle lists of interrelated DTOs—trading modest memory overhead to eliminate chatty cross-module RPCs.</p>
+            </div>
+            <div class="founder-card">
+              <div class="founder-card-head">
+                <span class="founder-name">3. Synchronous REST Tax</span>
+                <span class="tag tag-error">&ge;83% Methods</span>
+              </div>
+              <p style="font-size: 0.875rem; margin: 0;">Refactoring <code style="font-family: var(--font-label); font-size: 0.8125rem; background: var(--surface-container); padding: 1px 4px; border-radius: 2px;">uses</code> calls into synchronous REST APIs touched at least 83% of methods in the arXiv evaluation—repetitive mapping, but major mechanical effort.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <details class="inline-drawer">
+        <summary>Requirements Discipline Before Coding: Structured SRS &amp; Modeling Practices</summary>
+        <p class="prose" style="font-size: 0.9375rem;">Drawing from formal requirements engineering practices, teams bridge C4 architecture and code by analyzing both individual requirements and interacting requirement sets, selecting appropriate requirements models, and organizing specifications via structured Software Requirements Specification (SRS) templates and management tooling rather than scattered ad-hoc notes.</p>
+      </details>
+    </section>
+
+    <!-- CHAPTER 04: HARDENING FOR REALITY -->
+    <section id="ch-4" class="chapter-section reveal-block">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="index-num">04</span>
+          <span class="dossier-pill">Production Hardening</span>
+          <span class="dossier-meta">OWASP 2025 · RBAC · Azure Entra OAuth · Stripe Webhooks</span>
+        </div>
+        <span class="dossier-meta">Security &amp; Invariants</span>
+      </div>
+
+      <h2 class="section-title">Treat Security as a CI Contract and Assume Every Webhook Arrives Twice</h2>
+      <p class="section-deck">Production failures cluster around broken access boundaries, role sprawl, insecure token flows, and unguarded retries. Hardened teams encode invariants into databases and pipelines.</p>
+
+      <!-- OWASP 2025 & Audit Mapping -->
+      <div class="figure-card">
+        <div class="dossier-bar" style="margin-bottom: var(--space-md);">
+          <span class="mono-label">Interactive Compliance Matrix · OWASP Top 10:2025 as a CI SLO</span>
+          <div class="btn-row" role="group" aria-label="Filter OWASP Categories">
+            <button type="button" class="btn btn-secondary is-active" onclick="filterOwasp('all', this)">All 10 Risks</button>
+            <button type="button" class="btn btn-secondary" onclick="filterOwasp('shifted', this)">2025 Shifts &amp; New</button>
+            <button type="button" class="btn btn-secondary" onclick="filterOwasp('mapped', this)">Audit-Mapped (SOC 2 / PCI / ISO)</button>
+          </div>
+        </div>
+
+        <p style="font-size: 0.875rem; color: var(--on-surface-variant); margin: 0 0 var(--space-md) 0;">
+          AxVeil’s engineering checklist turns the 2025 OWASP list into an automated build page rebuilt on every merge (Nuclei, Semgrep, integration tests). Any category staying red for more than 7 days escalates to the on-call lead.
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th>Category</th>
+                <th>2025 Status</th>
+                <th>SOC 2 (TSC)</th>
+                <th>PCI DSS v4.0</th>
+                <th>ISO 27001:2022</th>
+              </tr>
+            </thead>
+            <tbody id="owasp-tbody">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Webhook Idempotency Simulator + Auth/RBAC Split -->
+      <div class="editorial-split">
+        <div class="figure-card">
+          <div class="dossier-bar" style="margin-bottom: var(--space-md);">
+            <span class="mono-label">Interactive Pipeline · Stripe Webhook Idempotency</span>
+            <span class="tag tag-positive" id="webhook-status-tag">Verified &amp; Committed</span>
+          </div>
+
+          <p style="font-size: 0.875rem; color: var(--on-surface-variant); margin: 0 0 var(--space-md) 0;">
+            Stripe retries live-mode events for up to 3 days and events can arrive late, duplicated, or out of order. Simulate an adversarial delivery against the recommended handler:
+          </p>
+
+          <div class="btn-row" style="margin-bottom: var(--space-md);" role="group" aria-label="Webhook Scenario">
+            <button type="button" class="btn btn-secondary is-active" id="wh-btn-normal" onclick="runWebhookSim('normal')">Normal Event</button>
+            <button type="button" class="btn btn-secondary" id="wh-btn-dup" onclick="runWebhookSim('dup')">Duplicate Retry</button>
+            <button type="button" class="btn btn-secondary" id="wh-btn-ooo" onclick="runWebhookSim('ooo')">Out-of-Order</button>
+            <button type="button" class="btn btn-secondary" id="wh-btn-bad" onclick="runWebhookSim('bad')">Bad Signature</button>
+          </div>
+
+          <div class="pipeline-steps" id="webhook-pipeline">
+            <!-- Populated by JS -->
+          </div>
+          <p id="webhook-explain" style="font-size: 0.875rem; margin: var(--space-md) 0 0 0; padding: var(--space-sm) var(--space-md); background: var(--surface-container); border-radius: var(--rounded);"></p>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: var(--space-md);">
+          <div class="figure-card">
+            <div class="mono-label" style="margin-bottom: var(--space-sm);">OAuth 2.0 / OIDC Flow Selector (Azure Entra ID)</div>
+            <div class="control-group" style="margin-bottom: var(--space-md);">
+              <label class="control-label" for="select-oauth">Application Architecture</label>
+              <select id="select-oauth" onchange="updateOAuthCard(this.value)">
+                <option value="authcode">Web App with Server-Side Component</option>
+                <option value="clientcred">Service-to-Service Daemon / Backend</option>
+                <option value="implicit">Legacy Single-Page App (SPA)</option>
+              </select>
+            </div>
+            <div id="oauth-result-box" style="font-size: 0.875rem; display: flex; flex-direction: column; gap: var(--space-xs);">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <div class="aside-box">
+            <div class="mono-label" style="margin-bottom: var(--space-xs);">Governance Constraint · Avoiding RBAC Role Explosion</div>
+            <p style="font-size: 0.9375rem; margin: 0;">Avatier’s 2026 RBAC guidance flags <strong>role explosion</strong> as a first-class design constraint: creating a bespoke role whenever a request doesn’t fit existing roles yields thousands of single-person roles differing by one permission. Compose existing roles or attach contextual constraints instead.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHAPTER 05: AGENTIC AI FRONTIER -->
+    <section id="ch-5" class="chapter-section reveal-block">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="index-num">05</span>
+          <span class="dossier-pill">Agentic &amp; LLM Systems</span>
+          <span class="dossier-meta">Google Cloud Agentic Patterns · LLM Engineering</span>
+        </div>
+        <span class="dossier-meta">Probabilistic Systems</span>
+      </div>
+
+      <h2 class="section-title">Multi-Agent Loops Trade Quality for Cost—Unless Bounded by Exit Gates and Caching</h2>
+      <p class="section-deck">Google Cloud’s agentic architecture patterns and production LLM guidelines apply the same modularity and budget discipline from Chapters 03 and 04 to probabilistic workflows.</p>
+
+      <div class="editorial-split">
+        <div style="display: flex; flex-direction: column; gap: var(--space-md);">
+          <p class="prose">A <strong>multi-agent system</strong> decomposes a large objective into sub-tasks handled by specialized agents rather than a single monolithic prompt. In the <strong>coordinator pattern</strong>, a central agent analyzes the user request and dispatches sub-tasks to domain specialists (database queries, API calls). In the <strong>iterative refinement pattern</strong>, agents loop over outputs to polish complex work—but every cycle directly multiplies latency and cost, demanding hard exit conditions (a quality evaluation gate or maximum iteration cap).</p>
+          <p class="prose">At the serving layer, the <em>System Design Handbook</em> pairs that orchestration with four production controls: <strong>streaming responses</strong> via SSE or WebSockets to cut perceived latency, <strong>prompt versioning</strong> in Git with automated evals, per-tenant <strong>token budget management</strong>, and <strong>semantic caching</strong> using embedding similarity so paraphrased queries skip redundant inference.</p>
+
+          <div class="stat-row">
+            <div class="stat-tile">
+              <span class="mono-label">Cost Multiplier</span>
+              <span class="stat-tile-val" id="agent-cost-out">1.95x</span>
+              <span class="stat-tile-note" id="agent-cost-note">Relative token spend vs. single uncached call.</span>
+            </div>
+            <div class="stat-tile">
+              <span class="mono-label">Relative Latency</span>
+              <span class="stat-tile-val" id="agent-latency-out">2.10x</span>
+              <span class="stat-tile-note" id="agent-latency-note">Total completion time (SSE cuts perceived TTFT).</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="figure-card">
+          <div class="dossier-bar" style="margin-bottom: var(--space-md);">
+            <span class="mono-label">Interactive Estimator · Agentic Loop Cost &amp; Latency</span>
+            <span class="tag tag-slate" id="agent-guardrail-tag">Exit Cap + Eval Required</span>
+          </div>
+
+          <div class="btn-row" style="margin-bottom: var(--space-md);" role="group" aria-label="Agentic Pattern">
+            <button type="button" class="btn btn-secondary" id="pat-single" onclick="setAgentPattern('single')">Monolithic Agent</button>
+            <button type="button" class="btn btn-secondary" id="pat-coord" onclick="setAgentPattern('coord')">Coordinator Pattern</button>
+            <button type="button" class="btn btn-secondary is-active" id="pat-refine" onclick="setAgentPattern('refine')">Iterative Refinement</button>
+          </div>
+
+          <div class="input-row" style="margin-bottom: var(--space-md);">
+            <div class="control-group" style="flex: 1; min-width: 150px;">
+              <label class="control-label" for="slider-cycles">
+                <span>Max Loop Cycles</span>
+                <span id="val-cycles">3 cycles</span>
+              </label>
+              <input type="range" id="slider-cycles" min="1" max="6" step="1" value="3" oninput="syncCyclesSlider(this.value)">
+            </div>
+            <div class="control-group" style="flex: 1; min-width: 150px;">
+              <label class="control-label" for="slider-cache">
+                <span>Semantic Cache Hit (%)</span>
+                <span id="val-cache">35%</span>
+              </label>
+              <input type="range" id="slider-cache" min="0" max="70" step="5" value="35" oninput="syncCacheSlider(this.value)">
+            </div>
+            <div class="control-group" style="min-width: 150px;">
+              <label class="control-label" for="select-stream">Delivery Mode</label>
+              <select id="select-stream" onchange="updateAgentSim()">
+                <option value="sse">SSE / WebSocket Streaming</option>
+                <option value="batch">Blocking Batch Response</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="chart-box" style="min-height: 240px;">
+            <canvas id="agentChart" aria-label="Agentic architecture cost and latency breakdown"></canvas>
+          </div>
+
+          <div id="agent-checklist" style="margin-top: var(--space-md); padding: var(--space-sm) var(--space-md); background: var(--surface-container); border-radius: var(--rounded); font-size: 0.875rem;">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CLOSING SYNTHESIS & SOURCES -->
+    <footer class="chapter-section reveal-block">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="index-num">06</span>
+          <span class="dossier-pill">Synthesis &amp; Sources</span>
+          <span class="dossier-meta">Cross-Era Field Rules</span>
+        </div>
+      </div>
+
+      <div class="aside-box">
+        <h2 class="sub-heading">Five Rules That Hold Across Every Layer</h2>
+        <div class="card-grid" style="margin-top: var(--space-md);">
+          <div class="stat-tile">
+            <span class="mono-label">01 · Discovery</span>
+            <span class="stat-tile-note">Never ask if an idea sounds good; ask what broke last week and what workaround they already tried.</span>
+          </div>
+          <div class="stat-tile">
+            <span class="mono-label">02 · Scope</span>
+            <span class="stat-tile-note">Ship the 80% working increment early and cut onboarding steps before rewriting for hypothetical scale.</span>
+          </div>
+          <div class="stat-tile">
+            <span class="mono-label">03 · Architecture</span>
+            <span class="stat-tile-note">Establish C4 diagrams and domain boundaries before paying the network and mapping cost of microservices.</span>
+          </div>
+          <div class="stat-tile">
+            <span class="mono-label">04 · Invariants</span>
+            <span class="stat-tile-note">Verify signatures, deduplicate webhooks inside DB transactions, use PKCE, and enforce OWASP checks in CI.</span>
+          </div>
+          <div class="stat-tile">
+            <span class="mono-label">05 · AI Systems</span>
+            <span class="stat-tile-note">Decompose complex tasks across specialized agents, cap refinement loops, version prompts, and cache semantically.</span>
+          </div>
+        </div>
+      </div>
+
+      <div style="border-top: 1px solid var(--outline-variant); padding-top: var(--space-md); font-size: 0.8125rem; color: var(--on-surface-variant); line-height: 1.55;">
+        <strong>Sources &amp; Credits:</strong> Synthesized from <em>Founders at Work</em> by Jessica Livingston (Max Levchin, Sabeer Bhatia, Steve Wozniak, Joe Kraus, Dan Bricklin, Mitchell Kapor, Evan Williams, Mike Lazaridis, Paul Buchheit, Caterina Fake, Charles Geschke, David Heinemeier Hansson, Philip Greenspun, Joel Spolsky, James Hong, Mark Fletcher, and others); <em>The Mom Test</em> by Rob Fitzpatrick; <em>Startup Genome Report 1</em> (Marmer Stages, 663-startup dataset); <em>Jobs to Be Done Framework</em> (Atlassian); <em>The C4 Model Book</em>; <em>System Design Handbook</em> (NarendraKoya999 on GitHub); <em>Modern Distributed Database Fundamentals</em> (TiDB); <em>Stepwise Migration of a Monolith to a Microservices Architecture</em> (arXiv); <em>OWASP Top 10:2025 Checklist for Engineering Teams</em> (AxVeil); <em>Enterprise RBAC Implementation Best Practices 2026</em> (Avatier); <em>OAuth 2.0 and OpenID Connect Integration with Azure Entra ID</em> (Sarcouncil Journal); <em>Stripe Webhooks: Idempotency Guide</em> (Innovation Insight); <em>Choose a Design Pattern for Your Agentic AI System</em> (Google Cloud Architecture Center); and <em>Software Requirements Practices</em> (Requirements Modeling &amp; SRS).
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    /* Read design tokens cleanly from :root */
+    function getToken(name, fallback) {
+      var val = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+      return val || fallback;
+    }
+
+    /* ==========================================================
+       CHAPTER 01: MOM TEST INTERROGATOR
+       ========================================================== */
+    var momScenarios = [
+      {
+        id: `spreadsheet`,
+        short: `Messaging vs. Version Control`,
+        risk: `Market Risk`,
+        badQ: `You: "Would you use a better messaging app designed specifically for finance teams?"`,
+        badA: `Customer: "Sure, email is annoying! Sounds really useful—let me know when you launch."`,
+        badWhy: `Leads the witness into a polite future promise. You leave thinking they want chat software.`,
+        goodQ: `You: "Why do you bother spending two hours a day emailing spreadsheets back and forth?"`,
+        goodA: `Customer: "So we can all be certain we are working off the latest version."`,
+        goodWhy: `Uncovers the real underlying motivation. The solution is shared file versioning (Dropbox), not another messaging tool.`,
+        signals: [`[G] Version certainty`, `-> Emailing files`, `! 2 hrs/day lost`],
+        jtbd: `<strong>Functional:</strong> Keep one canonical spreadsheet. <strong>Emotional:</strong> Confidence before exec review. <strong>Social:</strong> Never present stale numbers.`
+      },
+      {
+        id: `inbox`,
+        short: `Anchoring Fluffy Claims`,
+        risk: `Market Risk`,
+        badQ: `You: "Do you struggle with email overload? Would you pay $15/mo to fix it?"`,
+        badA: `Customer: "I am an Inbox 0 zealot! It totally changed my life. Maybe I'd pay $15."`,
+        badWhy: `Generic fluff plus a hypothetical pricing question ("Would you pay X?") produces false confidence.`,
+        goodQ: `You: "What is your inbox count right now, and when was the last time it totally fell apart for you?"`,
+        goodA: `Customer: "About ten emails since morning—though during last month's audit I missed three client threads."`,
+        goodWhy: `Anchors vague claims in concrete present facts and recent breakdowns, revealing whether pain is real.`,
+        signals: [`^ 10 emails today`, `! Audit thread miss`, `++ Audit reliability`],
+        jtbd: `<strong>Functional:</strong> Zero missed client replies during spikes. <strong>Emotional:</strong> Relief from vigilance. <strong>Social:</strong> Responsive reputation.`
+      },
+      {
+        id: `cattle`,
+        short: `Product vs. Market Risk`,
+        risk: `Product Risk`,
+        badQ: `You: "Would you switch cattle fertility trackers if something cheaper and more effective existed?"`,
+        badA: `Farmer: "If you can build what you say you can build, I will equip my whole herd!"`,
+        badWhy: `Equivalent to asking "Would you like more money?"—and ignores that the founder could not build the hardware.`,
+        goodQ: `Action: Build an early working hardware prototype alongside a small reference pilot before scaling interviews.`,
+        goodA: `Outcome: Tests technical feasibility directly instead of collecting more guaranteed "yes" answers on market desire.`,
+        goodWhy: `When risk is in whether the product can be built (Product Risk), conversations alone cannot validate the business.`,
+        signals: [`[ ] Hardware feasibility`, `++ Herd ROI clear`, `^ Pure Product Risk`],
+        jtbd: `<strong>Functional:</strong> Boost herd birthrates reliably. <strong>Emotional:</strong> Trust hardware in harsh conditions. <strong>Social:</strong> Modern ranch operation.`
+      },
+      {
+        id: `zoom`,
+        short: `Look Before You Zoom`,
+        risk: `Non-Problem`,
+        badQ: `You: "What are your top three problems with marketing your personal blog?"`,
+        badA: `Blogger: "Keywords are too generic, and balancing beginner vs. advanced articles is tough."`,
+        badWhy: `Prematurely zooms into details of a hobby the person does not care enough about to pay to fix.`,
+        goodQ: `You: "How much time or money have you spent trying to grow blog traffic in the last three months?"`,
+        goodA: `Blogger: "Honestly, zero—I write because it is fun, not to pay rent."`,
+        goodWhy: `Exposes lukewarm "meh" commitment immediately, saving months of building tools for an unmotivated segment.`,
+        signals: [`^ Hobby project`, `[ ] Zero spend/effort`, `:| Lukewarm signal`],
+        jtbd: `<strong>Functional:</strong> Express ideas in writing. <strong>Emotional:</strong> Creative enjoyment. <strong>Social:</strong> Peer conversation, not monetization.`
+      },
+      {
+        id: `intro`,
+        short: `Deflecting Fuzzy Offers`,
+        risk: `Commitment Gate`,
+        badQ: `Them: "There are a couple people I can introduce you to when you are ready." You: "Awesome, thanks!"`,
+        badA: `Outcome: Meeting ends with warm feelings, zero next steps, and a zombie lead in your pipeline.`,
+        badWhy: `Polite gesturing disguises lack of real commitment and leaves "ready" completely undefined.`,
+        goodQ: `You: "Who specifically did you have in mind, and what would 'ready' look like for them to try this?"`,
+        goodA: `Them: "Our VP of Ops needs SOC 2 mapping and a staging sandbox before a Tuesday intro."`,
+        goodWhy: `Converts vague praise into concrete advancement criteria—or exposes an empty promise immediately.`,
+        signals: [`++ SOC 2 + sandbox`, `[G] VP Ops intro`, `[ ] Undefined "ready"`],
+        jtbd: `<strong>Functional:</strong> De-risk vendor adoption. <strong>Emotional:</strong> Protect internal reputation. <strong>Social:</strong> Look smart introducing vetted tools.`
+      }
+    ];
+
+    var currentMomId = `spreadsheet`;
+    var currentMomMode = `bad`;
+
+    function renderMomScenarioList() {
+      var list = document.getElementById(`mom-scenario-list`);
+      if (!list) return;
+      list.innerHTML = momScenarios.map(function (s, idx) {
+        var activeClass = s.id === currentMomId ? `is-active` : ``;
+        return `<button type="button" class="scenario-btn ${activeClass}" onclick="selectMomScenario('${s.id}')" role="tab" aria-selected="${s.id === currentMomId}">
+          <span class="mono-label">Case 0${idx + 1} · ${s.risk}</span>
+          <span>${s.short}</span>
+        </button>`;
+      }).join(``);
+    }
+
+    function renderMomDetail() {
+      var s = momScenarios.find(function (item) { return item.id === currentMomId; }) || momScenarios[0];
+      var riskTag = document.getElementById(`mom-risk-tag`);
+      var panel = document.getElementById(`mom-dialogue-panel`);
+      var jtbd = document.getElementById(`mom-jtbd-panel`);
+      var btnBad = document.getElementById(`btn-mom-bad`);
+      var btnGood = document.getElementById(`btn-mom-good`);
+
+      if (riskTag) riskTag.textContent = s.risk;
+      if (btnBad) btnBad.classList.toggle(`is-active`, currentMomMode === `bad`);
+      if (btnGood) btnGood.classList.toggle(`is-active`, currentMomMode === `good`);
+
+      if (panel) {
+        panel.className = `dialogue-box ${currentMomMode === 'bad' ? 'dialogue-box--bad' : 'dialogue-box--good'}`;
+        if (currentMomMode === `bad`) {
+          panel.innerHTML = `
+            <div class="mono-label" style="color: var(--error); margin-bottom: var(--space-xs);">Anti-Pattern · Leads &amp; Invites Compliments</div>
+            <p style="margin: 0 0 var(--space-sm) 0; font-weight: 600;">${s.badQ}</p>
+            <p style="margin: 0 0 var(--space-sm) 0; color: var(--on-surface-variant);">${s.badA}</p>
+            <p style="margin: 0; font-size: 0.875rem; border-top: 1px solid var(--outline-variant); padding-top: var(--space-sm);"><strong>Why it misleads:</strong> ${s.badWhy}</p>
+          `;
+        } else {
+          var chips = s.signals.map(function (sig) {
+            return `<span class="tag tag-positive">${sig}</span>`;
+          }).join(` `);
+          panel.innerHTML = `
+            <div class="mono-label" style="color: var(--positive); margin-bottom: var(--space-xs);">Mom Test · Anchored in Concrete Facts</div>
+            <p style="margin: 0 0 var(--space-sm) 0; font-weight: 600;">${s.goodQ}</p>
+            <p style="margin: 0 0 var(--space-sm) 0; color: var(--on-surface-variant);">${s.goodA}</p>
+            <p style="margin: 0 0 var(--space-sm) 0; font-size: 0.875rem; border-top: 1px solid var(--outline-variant); padding-top: var(--space-sm);"><strong>What it reveals:</strong> ${s.goodWhy}</p>
+            <div class="btn-row">${chips}</div>
+          `;
+        }
+      }
+
+      if (jtbd) {
+        jtbd.innerHTML = `<div class="mono-label" style="margin-bottom: var(--space-xs);">JTBD 3-Layer Breakdown</div><div>${s.jtbd}</div>`;
+      }
+    }
+
+    function selectMomScenario(id) {
+      currentMomId = id;
+      renderMomScenarioList();
+      renderMomDetail();
+    }
+
+    function setMomMode(mode) {
+      currentMomMode = mode;
+      renderMomDetail();
+    }
+
+    /* ==========================================================
+       CHAPTER 02: FRICTION CHART & FOUNDER CARDS
+       ========================================================== */
+    var frictionChartInstance = null;
+
+    function updateFrictionModel() {
+      var stepsEl = document.getElementById(`slider-steps`);
+      var dropEl = document.getElementById(`slider-dropoff`);
+      if (!stepsEl || !dropEl) return;
+
+      var steps = parseInt(stepsEl.value, 10) || 4;
+      var dropPct = parseInt(dropEl.value, 10) || 30;
+      var retain = 1 - (dropPct / 100);
+
+      var valSteps = document.getElementById(`val-steps`);
+      var valDrop = document.getElementById(`val-dropoff`);
+      if (valSteps) valSteps.textContent = `${steps} ${steps === 1 ? 'step' : 'steps'}`;
+      if (valDrop) valDrop.textContent = `${dropPct}%`;
+
+      var labels = [`Start`];
+      var usersLeft = [1000];
+      for (var i = 1; i <= steps; i++) {
+        labels.push(`Step ${i}`);
+        usersLeft.push(Math.round(1000 * Math.pow(retain, i)));
+      }
+      var finalUsers = usersLeft[usersLeft.length - 1];
+      var pctLeft = ((finalUsers / 1000) * 100).toFixed(1);
+
+      var tag = document.getElementById(`dropoff-survivors-tag`);
+      if (tag) {
+        tag.textContent = `${finalUsers} / 1,000 Finish (${pctLeft}%)`;
+        tag.className = `tag ${finalUsers >= 400 ? 'tag-positive' : finalUsers >= 150 ? 'tag-warm' : 'tag-error'}`;
+      }
+
+      var takeaway = document.getElementById(`friction-takeaway`);
+      if (takeaway) {
+        takeaway.textContent = `Out of 1,000 interested visitors, ${finalUsers} survive ${steps} steps at ${dropPct}% per-step attrition (${1000 - finalUsers} lost before activation).`;
+      }
+
+      var ctx = document.getElementById(`frictionChart`);
+      if (!ctx || typeof Chart === `undefined`) return;
+
+      var colorPrimary = getToken(`--data-1`, `#1f4e5f`);
+      var colorDanger = getToken(`--data-4`, `#b84a39`);
+      var colorGrid = getToken(`--outline-variant`, `#dedad0`);
+      var colorText = getToken(`--on-surface-variant`, `#56585c`);
+      var barColor = finalUsers < 200 ? colorDanger : colorPrimary;
+
+      if (frictionChartInstance) {
+        frictionChartInstance.data.labels = labels;
+        frictionChartInstance.data.datasets[0].data = usersLeft;
+        frictionChartInstance.data.datasets[0].backgroundColor = barColor;
+        frictionChartInstance.data.datasets[0].borderColor = barColor;
+        frictionChartInstance.update();
+      } else {
+        frictionChartInstance = new Chart(ctx, {
+          type: `bar`,
+          data: {
+            labels: labels,
+            datasets: [{
+              label: `Remaining Users (of 1,000)`,
+              data: usersLeft,
+              backgroundColor: barColor,
+              borderColor: barColor,
+              borderWidth: 1,
+              borderRadius: 2
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: {
+                  label: function (context) {
+                    return `${context.parsed.y} users remaining`;
+                  }
+                }
+              }
+            },
+            scales: {
+              y: {
+                min: 0,
+                max: 1000,
+                grid: { color: colorGrid },
+                ticks: { color: colorText, font: { family: `Geist Mono` } }
+              },
+              x: {
+                grid: { display: false },
+                ticks: { color: colorText, font: { family: `Geist Mono` } }
+              }
+            }
+          }
+        });
+      }
+    }
+
+    function syncStepsSlider(val) {
+      updateFrictionModel();
+    }
+
+    function syncDropoffSlider(val) {
+      updateFrictionModel();
+    }
+
+    function applyFrictionPreset(steps, drop, activeBtnId) {
+      var sEl = document.getElementById(`slider-steps`);
+      var dEl = document.getElementById(`slider-dropoff`);
+      if (sEl) sEl.value = steps;
+      if (dEl) dEl.value = drop;
+
+      [`preset-paypal`, `preset-hotmail`, `preset-bank`].forEach(function (id) {
+        var b = document.getElementById(id);
+        if (b) b.classList.toggle(`is-active`, id === activeBtnId);
+      });
+      updateFrictionModel();
+    }
+
+    var founderStories = [
+      {
+        company: `PayPal`,
+        founder: `Max Levchin`,
+        cat: `pivot`,
+        year: `1998–2000`,
+        start: `Enterprise crypto libraries on Palm Pilots (peaked at 12,000 handheld users).`,
+        lesson: `Users begged for web payments. Killed handheld version late 2000; fought fraud and Unix/Windows scaling wars.`
+      },
+      {
+        company: `Flickr`,
+        founder: `Caterina Fake`,
+        cat: `pivot`,
+        year: `2003–2004`,
+        start: `Collaborative online RPG ("Game Neverending") built in Vancouver.`,
+        lesson: `Photo-sharing feature gained traction once photos were placed on public web pages with tagging and blog culture.`
+      },
+      {
+        company: `Apple I & II`,
+        founder: `Steve Wozniak`,
+        cat: `engineering`,
+        year: `1976–1977`,
+        start: `256-byte monitor program (100x faster than front switches) built in apartment & HP cubicle.`,
+        lesson: `Apple II cut chips in half, added color, and stayed open for anyone to build games and hardware expansions.`
+      },
+      {
+        company: `Adobe`,
+        founder: `Charles Geschke`,
+        cat: `survival`,
+        year: `1982–1983`,
+        start: `Xerox executives folded their arms and dismissed Interpress at an internal trade show.`,
+        lesson: `Licensed PostScript to Apple's LaserWriter with prepaid royalties—turning profitable within 12 months before HP and IBM followed.`
+      },
+      {
+        company: `37signals / Rails`,
+        founder: `D. Heinemeier Hansson`,
+        cat: `engineering`,
+        year: `2003–2004`,
+        start: `Internal client project manager (Basecamp) built on 1/3 time alongside consulting.`,
+        lesson: `Rails launched at 1,000 lines solving the 80% common case rather than chasing every bespoke edge case.`
+      },
+      {
+        company: `ArsDigita`,
+        founder: `Philip Greenspun`,
+        cat: `engineering`,
+        year: `1998–2001`,
+        start: `Open-source community toolkit running on 10,000 sites worldwide.`,
+        lesson: `Second-system J2EE rewrite ran over time and budget; lost sight of minimum launchable feature set.`
+      },
+      {
+        company: `Excite`,
+        founder: `Joe Kraus`,
+        cat: `survival`,
+        year: `1994–1996`,
+        start: `Friends met at a Redwood City taqueria to start a company before choosing an idea.`,
+        lesson: `Refused to accept losing a Netscape deal; camped out in lobbies until MCI slipped and Excite won the $3M slot.`
+      },
+      {
+        company: `RIM / BlackBerry`,
+        founder: `Mike Lazaridis`,
+        cat: `pivot`,
+        year: `1997`,
+        start: `Industry was slow to adopt mobile email without critical mass.`,
+        lesson: `Disguised a full two-way server-backed email terminal as an advanced pager to fit existing North American networks.`
+      }
+    ];
+
+    function renderFounders(filter) {
+      var grid = document.getElementById(`founder-cards-grid`);
+      if (!grid) return;
+      var items = filter === `all` ? founderStories : founderStories.filter(function (f) { return f.cat === filter; });
+      grid.innerHTML = items.map(function (f) {
+        return `<article class="founder-card">
+          <div class="founder-card-head">
+            <span class="founder-name">${f.company}</span>
+            <span class="mono-label">${f.year}</span>
+          </div>
+          <div class="mono-label" style="color: var(--secondary);">${f.founder}</div>
+          <div class="pivot-flow">
+            <div class="pivot-step"><strong>Origin:</strong> ${f.start}</div>
+            <div class="pivot-step" style="background: var(--secondary-soft);"><strong>Turning Point:</strong> ${f.lesson}</div>
+          </div>
+        </article>`;
+      }).join(``);
+    }
+
+    function filterFounders(cat, btn) {
+      if (btn && btn.parentElement) {
+        Array.prototype.forEach.call(btn.parentElement.querySelectorAll(`button`), function (b) {
+          b.classList.toggle(`is-active`, b === btn);
+        });
+      }
+      renderFounders(cat);
+    }
+
+    /* ==========================================================
+       CHAPTER 03: ARCHITECTURE WORKBENCH
+       ========================================================== */
+    function setArchTab(tab) {
+      [`messaging`, `sharding`, `migration`].forEach(function (t) {
+        var panel = document.getElementById(`arch-panel-${t}`);
+        var btn = document.getElementById(`tab-arch-${t}`);
+        if (panel) panel.style.display = t === tab ? `flex` : `none`;
+        if (btn) btn.classList.toggle(`is-active`, t === tab);
+      });
+    }
+
+    function setFlowMode(mode) {
+      [`queue`, `stream`, `cdn`].forEach(function (m) {
+        var btn = document.getElementById(`btn-flow-${m}`);
+        if (btn) btn.classList.toggle(`is-active`, m === mode);
+      });
+
+      var wrap = document.getElementById(`arch-schematic-wrap`);
+      var cap = document.getElementById(`arch-flow-caption`);
+      if (!wrap || !cap) return;
+
+      var slate = getToken(`--data-1`, `#1f4e5f`);
+      var gold = getToken(`--data-2`, `#d99000`);
+      var pine = getToken(`--data-3`, `#2b6e52`);
+      var ink = getToken(`--on-surface`, `#17181a`);
+      var muted = getToken(`--on-surface-variant`, `#56585c`);
+      var boxBg = getToken(`--surface-container-low`, `#ffffff`);
+      var stoneBg = getToken(`--surface-container`, `#f1efe8`);
+
+      if (mode === `queue`) {
+        wrap.innerHTML = `<svg class="schematic-svg" viewBox="0 0 680 150" role="img" aria-label="Traditional Message Queue Diagram">
+          <rect x="16" y="45" width="130" height="56" rx="4" fill="${boxBg}" stroke="${ink}" stroke-width="1.5"/>
+          <text x="81" y="70" text-anchor="middle" font-family="Geist Mono, monospace" font-size="11" fill="${muted}">PRODUCER</text>
+          <text x="81" y="88" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="13" font-weight="600" fill="${ink}">Web / API Tier</text>
+
+          <line x1="146" y1="73" x2="215" y2="73" stroke="${slate}" stroke-width="2"/>
+          <polygon points="215,68 225,73 215,78" fill="${slate}"/>
+
+          <rect x="228" y="38" width="205" height="70" rx="4" fill="${stoneBg}" stroke="${slate}" stroke-width="2"/>
+          <text x="330" y="60" text-anchor="middle" font-family="Geist Mono, monospace" font-size="11" font-weight="600" fill="${slate}">QUEUE (SQS / RABBITMQ)</text>
+          <rect x="248" y="72" width="46" height="22" rx="2" fill="${gold}" opacity="0.9"/>
+          <text x="271" y="87" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" fill="${ink}">MSG 3</text>
+          <rect x="304" y="72" width="46" height="22" rx="2" fill="${gold}" opacity="0.9"/>
+          <text x="327" y="87" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" fill="${ink}">MSG 2</text>
+          <rect x="360" y="72" width="52" height="22" rx="2" fill="${boxBg}" stroke="${muted}" stroke-dasharray="3 2"/>
+          <text x="386" y="87" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" fill="${muted}">ACK/DEL</text>
+
+          <line x1="433" y1="73" x2="505" y2="73" stroke="${pine}" stroke-width="2"/>
+          <polygon points="505,68 515,73 505,78" fill="${pine}"/>
+
+          <rect x="518" y="45" width="146" height="56" rx="4" fill="${boxBg}" stroke="${pine}" stroke-width="1.5"/>
+          <text x="591" y="70" text-anchor="middle" font-family="Geist Mono, monospace" font-size="11" fill="${pine}">SINGLE CONSUMER</text>
+          <text x="591" y="88" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="13" font-weight="600" fill="${ink}">Task Worker</text>
+        </svg>`;
+        cap.innerHTML = `<strong>Traditional Queue (RabbitMQ, SQS, ActiveMQ):</strong> Ideal for point-to-point job queues and async task workers. Once a single consumer acknowledges the message, it is deleted from the queue.`;
+      } else if (mode === `stream`) {
+        wrap.innerHTML = `<svg class="schematic-svg" viewBox="0 0 680 180" role="img" aria-label="Event Streaming Log Diagram">
+          <rect x="14" y="60" width="120" height="56" rx="4" fill="${boxBg}" stroke="${ink}" stroke-width="1.5"/>
+          <text x="74" y="84" text-anchor="middle" font-family="Geist Mono, monospace" font-size="11" fill="${muted}">PRODUCER</text>
+          <text x="74" y="102" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="13" font-weight="600" fill="${ink}">Domain Events</text>
+
+          <line x1="134" y1="88" x2="188" y2="88" stroke="${slate}" stroke-width="2"/>
+          <polygon points="188,83 198,88 188,93" fill="${slate}"/>
+
+          <rect x="200" y="44" width="215" height="90" rx="4" fill="${stoneBg}" stroke="${slate}" stroke-width="2"/>
+          <text x="307" y="65" text-anchor="middle" font-family="Geist Mono, monospace" font-size="11" font-weight="600" fill="${slate}">KAFKA / KINESIS / REDPANDA</text>
+          <text x="307" y="84" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" fill="${ink}">Topic: Partitions (Persisted Log)</text>
+          <rect x="216" y="96" width="182" height="24" rx="2" fill="${boxBg}" stroke="${slate}"/>
+          <text x="307" y="112" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" fill="${slate}">0..872.........1000 (Replayable)</text>
+
+          <line x1="415" y1="62" x2="475" y2="34" stroke="${pine}" stroke-width="1.75"/>
+          <line x1="415" y1="88" x2="475" y2="88" stroke="${gold}" stroke-width="1.75"/>
+          <line x1="415" y1="114" x2="475" y2="142" stroke="${slate}" stroke-width="1.75"/>
+
+          <rect x="478" y="14" width="186" height="38" rx="4" fill="${boxBg}" stroke="${pine}"/>
+          <text x="571" y="37" text-anchor="middle" font-family="Geist Mono, monospace" font-size="11" fill="${pine}">Group A · offset: 1000</text>
+
+          <rect x="478" y="69" width="186" height="38" rx="4" fill="${boxBg}" stroke="${gold}"/>
+          <text x="571" y="92" text-anchor="middle" font-family="Geist Mono, monospace" font-size="11" fill="${ink}">Group B · offset: 872</text>
+
+          <rect x="478" y="124" width="186" height="38" rx="4" fill="${boxBg}" stroke="${slate}"/>
+          <text x="571" y="147" text-anchor="middle" font-family="Geist Mono, monospace" font-size="11" fill="${slate}">Group C · offset: 1000</text>
+        </svg>`;
+        cap.innerHTML = `<strong>Event Streaming (Apache Kafka, AWS Kinesis, Redpanda):</strong> Events persist in partitioned logs so independent consumer groups read at their own offsets (1000 vs. 872) and replay history for audit logs, analytics, and microservice choreography.`;
+      } else {
+        wrap.innerHTML = `<svg class="schematic-svg" viewBox="0 0 680 165" role="img" aria-label="CDN Cache Hit vs Origin Latency Diagram">
+          <rect x="16" y="55" width="130" height="56" rx="4" fill="${boxBg}" stroke="${ink}" stroke-width="1.5"/>
+          <text x="81" y="79" text-anchor="middle" font-family="Geist Mono, monospace" font-size="11" fill="${muted}">USER</text>
+          <text x="81" y="97" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="13" font-weight="600" fill="${ink}">Hyderabad</text>
+
+          <line x1="146" y1="68" x2="245" y2="45" stroke="${pine}" stroke-width="2.5"/>
+          <text x="195" y="46" text-anchor="middle" font-family="Geist Mono, monospace" font-size="11" font-weight="600" fill="${pine}">8ms HIT</text>
+
+          <rect x="248" y="16" width="175" height="56" rx="4" fill="${stoneBg}" stroke="${pine}" stroke-width="2"/>
+          <text x="335" y="40" text-anchor="middle" font-family="Geist Mono, monospace" font-size="11" font-weight="600" fill="${pine}">CDN PoP · MUMBAI</text>
+          <text x="335" y="58" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="12" fill="${ink}">Serve Cached Edge Copy</text>
+
+          <line x1="146" y1="98" x2="480" y2="122" stroke="${muted}" stroke-width="1.5" stroke-dasharray="5 4"/>
+          <text x="320" y="132" text-anchor="middle" font-family="Geist Mono, monospace" font-size="11" fill="${muted}">Without CDN: 180ms+ round-trip</text>
+
+          <line x1="423" y1="45" x2="485" y2="95" stroke="${gold}" stroke-width="1.75" stroke-dasharray="4 3"/>
+          <text x="468" y="64" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" fill="${ink}">MISS</text>
+
+          <rect x="488" y="86" width="176" height="58" rx="4" fill="${boxBg}" stroke="${ink}" stroke-width="1.5"/>
+          <text x="576" y="110" text-anchor="middle" font-family="Geist Mono, monospace" font-size="11" fill="${muted}">ORIGIN SERVER</text>
+          <text x="576" y="128" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="${ink}">us-east-1 (Virginia)</text>
+        </svg>`;
+        cap.innerHTML = `<strong>Content Delivery Networks (CDNs):</strong> Serving static or cacheable responses from a nearby Edge PoP (Mumbai, ~8ms) avoids 180ms+ transoceanic round-trips to the origin server (us-east-1, Virginia).`;
+      }
+    }
+
+    /* ==========================================================
+       CHAPTER 04: OWASP 2025, WEBHOOKS, OAUTH 2.0
+       ========================================================== */
+    var owaspRows = [
+      { rank: `A01:2025`, name: `Broken Access Control`, note: `Still #1; SSRF now folded in`, shifted: true, soc2: `CC6.1, CC6.3 (SSRF: CC6.6)`, pci: `7.1, 7.2 (SSRF: 1.4.4)`, iso: `A.5.15, A.8.3 (SSRF: A.8.22)` },
+      { rank: `A02:2025`, name: `Security Misconfiguration`, note: `Rose from A05 in prior edition`, shifted: true, soc2: `CC7.1`, pci: `2.2`, iso: `A.8.9` },
+      { rank: `A03:2025`, name: `Software Supply Chain Failures`, note: `New; expands Vulnerable Components`, shifted: true, soc2: `CC7.1`, pci: `6.3.3`, iso: `A.8.8` },
+      { rank: `A04:2025`, name: `Cryptographic Failures`, note: `Encryption in transit & at rest`, shifted: false, soc2: `CC6.7`, pci: `3.5, 4.2`, iso: `A.8.24` },
+      { rank: `A05:2025`, name: `Injection`, note: `SQL, OS command, template injection`, shifted: false, soc2: `CC8.1`, pci: `6.2.4`, iso: `A.8.28` },
+      { rank: `A06:2025`, name: `Insecure Design`, note: `Architectural threat modeling gaps`, shifted: false, soc2: `—`, pci: `—`, iso: `—` },
+      { rank: `A07:2025`, name: `Authentication Failures`, note: `Session & credential weaknesses`, shifted: false, soc2: `CC6.1`, pci: `8.3, 8.4`, iso: `A.5.16` },
+      { rank: `A08:2025`, name: `Software or Data Integrity Failures`, note: `Unsigned artifacts & CI pipelines`, shifted: false, soc2: `—`, pci: `—`, iso: `—` },
+      { rank: `A09:2025`, name: `Logging & Alerting Failures`, note: `Detection & audit trail coverage`, shifted: false, soc2: `CC7.2`, pci: `10.2, 10.4`, iso: `A.8.15` },
+      { rank: `A10:2025`, name: `Mishandling of Exceptional Conditions`, note: `New; unsafe error paths & fail-open states`, shifted: true, soc2: `—`, pci: `—`, iso: `—` }
+    ];
+
+    function renderOwasp(mode) {
+      var tbody = document.getElementById(`owasp-tbody`);
+      if (!tbody) return;
+      var filtered = owaspRows.filter(function (r) {
+        if (mode === `shifted`) return r.shifted;
+        if (mode === `mapped`) return r.soc2 !== `—`;
+        return true;
+      });
+      tbody.innerHTML = filtered.map(function (r) {
+        var badge = r.shifted ? `<span class="tag tag-warm">${r.note}</span>` : `<span style="color: var(--on-surface-variant);">${r.note}</span>`;
+        return `<tr>
+          <td class="td-mono"><strong>${r.rank}</strong></td>
+          <td><strong>${r.name}</strong></td>
+          <td>${badge}</td>
+          <td class="td-mono">${r.soc2}</td>
+          <td class="td-mono">${r.pci}</td>
+          <td class="td-mono">${r.iso}</td>
+        </tr>`;
+      }).join(``);
+    }
+
+    function filterOwasp(mode, btn) {
+      if (btn && btn.parentElement) {
+        Array.prototype.forEach.call(btn.parentElement.querySelectorAll(`button`), function (b) {
+          b.classList.toggle(`is-active`, b === btn);
+        });
+      }
+      renderOwasp(mode);
+    }
+
+    function runWebhookSim(scenario) {
+      [`normal`, `dup`, `ooo`, `bad`].forEach(function (s) {
+        var b = document.getElementById(`wh-btn-${s}`);
+        if (b) b.classList.toggle(`is-active`, s === scenario);
+      });
+
+      var pipe = document.getElementById(`webhook-pipeline`);
+      var status = document.getElementById(`webhook-status-tag`);
+      var explain = document.getElementById(`webhook-explain`);
+      if (!pipe || !status || !explain) return;
+
+      var steps = [];
+      if (scenario === `normal`) {
+        status.textContent = `2xx Ack -> Processed Once`;
+        status.className = `tag tag-positive`;
+        steps = [
+          { title: `1. Verify Signature`, body: `Raw body matches Stripe-Signature.`, state: `is-pass` },
+          { title: `2. Persist & Ack 2xx`, body: `Store event_id, return 200 immediately.`, state: `is-pass` },
+          { title: `3. Queue Tx Lock`, body: `Record event_id inside DB transaction.`, state: `is-pass` },
+          { title: `4. Re-fetch Object`, body: `GET fresh invoice/charge state from API.`, state: `is-pass` }
+        ];
+        explain.textContent = `Happy path: raw payload signature passes, the event ID is persisted before returning 2xx so Stripe stops retrying, and the async worker commits both the business change and event_id atomically.`;
+      } else if (scenario === `dup`) {
+        status.textContent = `2xx Ack -> Safely Ignored`;
+        status.className = `tag tag-slate`;
+        steps = [
+          { title: `1. Verify Signature`, body: `Valid retry within 3-day window.`, state: `is-pass` },
+          { title: `2. Persist & Ack 2xx`, body: `event_id already exists -> still return 200.`, state: `is-pass` },
+          { title: `3. Queue Tx Lock`, body: `Unique constraint hits: skip side effects.`, state: `is-skip` },
+          { title: `4. Re-fetch Object`, body: `Skipped—zero duplicate credit or email.`, state: `is-skip` }
+        ];
+        explain.textContent = `Duplicate delivery: Stripe guarantees at-least-once delivery for up to 3 days. Returning 2xx prevents further retries while the transactional event_id primary key blocks double processing.`;
+      } else if (scenario === `ooo`) {
+        status.textContent = `Stale Payload Neutralized`;
+        status.className = `tag tag-warm`;
+        steps = [
+          { title: `1. Verify Signature`, body: `Authentic older event arrives late.`, state: `is-pass` },
+          { title: `2. Persist & Ack 2xx`, body: `Store event_id, enqueue worker.`, state: `is-pass` },
+          { title: `3. Queue Tx Lock`, body: `Worker claims unseen event_id.`, state: `is-pass` },
+          { title: `4. Re-fetch Object`, body: `Fetches authoritative current state, not payload!`, state: `is-pass` }
+        ];
+        explain.textContent = `Out-of-order protection: Instead of trusting the stale snapshot embedded in the webhook payload, the worker re-fetches the object from Stripe's API so newer state is never overwritten.`;
+      } else {
+        status.textContent = `400 Rejected Immediately`;
+        status.className = `tag tag-error`;
+        steps = [
+          { title: `1. Verify Signature`, body: `Mismatch on raw request body -> 400.`, state: `is-halt` },
+          { title: `2. Persist & Ack 2xx`, body: `Blocked before DB write.`, state: `is-skip` },
+          { title: `3. Queue Tx Lock`, body: `Not enqueued.`, state: `is-skip` },
+          { title: `4. Re-fetch Object`, body: `Never executes.`, state: `is-skip` }
+        ];
+        explain.textContent = `Forged or body-parsed request: Verifying Stripe-Signature against the unparsed raw body immediately drops spoofed events before they touch the database or queue.`;
+      }
+
+      pipe.innerHTML = steps.map(function (st) {
+        return `<div class="pipe-node ${st.state}">
+          <span class="mono-label">${st.title}</span>
+          <span style="font-size: 0.8125rem; line-height: 1.35;">${st.body}</span>
+        </div>`;
+      }).join(``);
+    }
+
+    var oauthDetails = {
+      authcode: {
+        flow: `Authorization Code Flow`,
+        level: `High Security`,
+        badge: `tag-positive`,
+        desc: `Two-stage process separating user authentication/consent (/authorize) from server-side token exchange (/token) in Azure Entra ID.`,
+        reqs: `Requires PKCE, secure client secret storage, and strict redirect URI validation.`
+      },
+      clientcred: {
+        flow: `Client Credentials Flow`,
+        level: `Medium-High Security`,
+        badge: `tag-slate`,
+        desc: `Non-interactive service-to-service authentication for daemons and background workers.`,
+        reqs: `No user interaction; requires secure credential management or Azure managed identities.`
+      },
+      implicit: {
+        flow: `Implicit Flow (Legacy)`,
+        level: `Low Security · Not Recommended`,
+        badge: `tag-error`,
+        desc: `Legacy single-page application pattern that exposes tokens directly in browser redirects.`,
+        reqs: `Vulnerable to token interception; replace with Authorization Code + PKCE for all new implementations.`
+      }
+    };
+
+    function updateOAuthCard(key) {
+      var box = document.getElementById(`oauth-result-box`);
+      var data = oauthDetails[key] || oauthDetails.authcode;
+      if (!box) return;
+      box.innerHTML = `
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); flex-wrap: wrap;">
+          <strong style="font-size: 1rem;">${data.flow}</strong>
+          <span class="tag ${data.badge}">${data.level}</span>
+        </div>
+        <p style="margin: 0;">${data.desc}</p>
+        <p style="margin: 0; color: var(--on-surface-variant);"><strong>Key Implementation Rule:</strong> ${data.reqs}</p>
+      `;
+    }
+
+    /* ==========================================================
+       CHAPTER 05: AGENTIC AI ESTIMATOR
+       ========================================================== */
+    var agentPattern = `refine`;
+    var agentChartInstance = null;
+
+    function setAgentPattern(pat) {
+      agentPattern = pat;
+      [`single`, `coord`, `refine`].forEach(function (p) {
+        var b = document.getElementById(`pat-${p}`);
+        if (b) b.classList.toggle(`is-active`, p === pat);
+      });
+      updateAgentSim();
+    }
+
+    function syncCyclesSlider(val) {
+      updateAgentSim();
+    }
+
+    function syncCacheSlider(val) {
+      updateAgentSim();
+    }
+
+    function updateAgentSim() {
+      var cyclesEl = document.getElementById(`slider-cycles`);
+      var cacheEl = document.getElementById(`slider-cache`);
+      var streamEl = document.getElementById(`select-stream`);
+      if (!cyclesEl || !cacheEl || !streamEl) return;
+
+      var cycles = parseInt(cyclesEl.value, 10) || 1;
+      var cachePct = parseInt(cacheEl.value, 10) || 0;
+      var streamMode = streamEl.value;
+
+      var valCycles = document.getElementById(`val-cycles`);
+      var valCache = document.getElementById(`val-cache`);
+      if (valCycles) valCycles.textContent = `${cycles} ${cycles === 1 ? 'cycle' : 'cycles'}`;
+      if (valCache) valCache.textContent = `${cachePct}%`;
+
+      var effectiveFactor = 1 - (cachePct / 100) * 0.85;
+      var baseCalls = agentPattern === `single` ? 1 : agentPattern === `coord` ? 3.2 : 1 + cycles * 1.4;
+      var parallelSpeedup = agentPattern === `coord` ? 0.65 : 1.0;
+
+      var costMult = (baseCalls * effectiveFactor);
+      var latencyMult = (baseCalls * parallelSpeedup * effectiveFactor);
+      var perceivedWait = streamMode === `sse` ? latencyMult * 0.35 : latencyMult;
+
+      var costOut = document.getElementById(`agent-cost-out`);
+      var latOut = document.getElementById(`agent-latency-out`);
+      var tag = document.getElementById(`agent-guardrail-tag`);
+      var checklist = document.getElementById(`agent-checklist`);
+
+      if (costOut) costOut.textContent = `${costMult.toFixed(2)}x`;
+      if (latOut) latOut.textContent = `${latencyMult.toFixed(2)}x`;
+
+      if (tag) {
+        if (agentPattern === `refine` && cycles >= 3) {
+          tag.textContent = `Exit Cap + Eval Required`;
+          tag.className = `tag tag-warm`;
+        } else if (agentPattern === `coord`) {
+          tag.textContent = `Modular Specialists`;
+          tag.className = `tag tag-positive`;
+        } else {
+          tag.textContent = `Monolithic Baseline`;
+          tag.className = `tag tag-slate`;
+        }
+      }
+
+      if (checklist) {
+        var note = agentPattern === `refine`
+          ? `<strong>Iterative Refinement:</strong> Produces polished outputs, but ${cycles} cycles multiply token spend. Enforce a max-iteration exit cap, per-tenant token budget, and quality evaluation gate.`
+          : agentPattern === `coord`
+          ? `<strong>Coordinator Pattern:</strong> Central agent decomposes requests and dispatches specialized sub-agents (DB, API) with tighter prompt versioning and evals per specialist.`
+          : `<strong>Monolithic Single Agent:</strong> Lowest orchestration overhead, but brittle as tool count and prompt complexity grow.`;
+        var streamNote = streamMode === `sse`
+          ? ` Streaming via SSE/WebSockets lowers perceived wait to ~${perceivedWait.toFixed(2)}x.`
+          : ` Blocking batch delivery forces users to wait the full ${latencyMult.toFixed(2)}x completion window.`;
+        checklist.innerHTML = `${note}${streamNote}`;
+      }
+
+      var ctx = document.getElementById(`agentChart`);
+      if (!ctx || typeof Chart === `undefined`) return;
+
+      var c1 = getToken(`--data-1`, `#1f4e5f`);
+      var c2 = getToken(`--data-2`, `#d99000`);
+      var c3 = getToken(`--data-3`, `#2b6e52`);
+      var grid = getToken(`--outline-variant`, `#dedad0`);
+      var text = getToken(`--on-surface-variant`, `#56585c`);
+
+      var dataArr = [
+        Number(costMult.toFixed(2)),
+        Number(latencyMult.toFixed(2)),
+        Number(perceivedWait.toFixed(2))
+      ];
+
+      if (agentChartInstance) {
+        agentChartInstance.data.datasets[0].data = dataArr;
+        agentChartInstance.update();
+      } else {
+        agentChartInstance = new Chart(ctx, {
+          type: `bar`,
+          data: {
+            labels: [`Token Cost Multiplier`, `Total Completion Time`, `Perceived User Wait`],
+            datasets: [{
+              label: `Relative to 1x Single Uncached Call`,
+              data: dataArr,
+              backgroundColor: [c2, c1, c3],
+              borderRadius: 2
+            }]
+          },
+          options: {
+            indexAxis: `y`,
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: {
+                  label: function (context) {
+                    return `${context.parsed.x}x baseline`;
+                  }
+                }
+              }
+            },
+            scales: {
+              x: {
+                min: 0,
+                suggestedMax: 6,
+                grid: { color: grid },
+                ticks: { color: text, font: { family: `Geist Mono` } }
+              },
+              y: {
+                grid: { display: false },
+                ticks: { color: text, font: { family: `Geist Mono` } }
+              }
+            }
+          }
+        });
+      }
+    }
+
+    /* ==========================================================
+       SCROLL REVEALS & INITIALIZATION
+       ========================================================== */
+    function initReveals() {
+      var blocks = document.querySelectorAll(`.reveal-block`);
+      if (!(`IntersectionObserver` in window)) {
+        Array.prototype.forEach.call(blocks, function (el) { el.classList.add(`is-visible`); });
+        return;
+      }
+      var obs = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add(`is-visible`);
+            obs.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.08 });
+
+      Array.prototype.forEach.call(blocks, function (el) { obs.observe(el); });
+    }
+
+    document.addEventListener(`DOMContentLoaded`, function () {
+      renderMomScenarioList();
+      renderMomDetail();
+      updateFrictionModel();
+      renderFounders(`all`);
+      setFlowMode(`queue`);
+      renderOwasp(`all`);
+      runWebhookSim(`normal`);
+      updateOAuthCard(`authcode`);
+      updateAgentSim();
+      initReveals();
+    });
+  </script>
+</body>
+</html>
